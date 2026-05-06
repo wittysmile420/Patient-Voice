@@ -14,7 +14,7 @@ from sqlalchemy import or_
 from app.database import get_db
 from app.models.domain import Case, CaseMessage, CaseEvent, Category, User, Notification
 from app.schemas.dto import (
-    CaseResponse, CaseSubmit, CaseUpdate, CaseListResponse,
+    CaseResponse, CaseSubmit, CaseUpdate, CaseListResponse, CSATSubmit,
     MessageCreate, MessageResponse, EventResponse,
 )
 from app.services.deps import get_current_user, get_optional_user, require_role
@@ -556,3 +556,44 @@ def get_events(
         resp.user_name = e.user.name if e.user else "System"
         results.append(resp)
     return results
+
+
+# ─────────────────────────── CSAT RATING ───────────────────────────
+
+@router.post("/{case_id}/satisfaction", response_model=CaseResponse)
+def submit_satisfaction(
+    case_id: int,
+    csat_in: CSATSubmit,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    """Submit a Customer Satisfaction score for a CLOSED case."""
+    case = db.query(Case).filter(Case.id == case_id).first()
+    if not case:
+        raise HTTPException(status_code=404, detail="Case not found")
+
+    if current_user.role != "Patient" or case.patient_id != current_user.id:
+        raise HTTPException(status_code=403, detail="Only the patient who owns the case can submit a rating")
+
+    if case.status != "CLOSED":
+        raise HTTPException(status_code=400, detail="Satisfaction rating can only be submitted for CLOSED cases")
+
+    if case.satisfaction_rating is not None:
+        raise HTTPException(status_code=400, detail="Satisfaction rating has already been submitted for this case")
+
+    case.satisfaction_rating = csat_in.satisfaction_rating
+    case.satisfaction_comment = csat_in.satisfaction_comment
+
+    # Audit
+    event = CaseEvent(
+        case_id=case.id,
+        user_id=current_user.id,
+        action="Satisfaction Rating Submitted",
+        details=f"Rating: {csat_in.satisfaction_rating}/5. Comment: {csat_in.satisfaction_comment}",
+    )
+    db.add(event)
+    db.commit()
+    db.refresh(case)
+
+    return _enrich_case(case)
+

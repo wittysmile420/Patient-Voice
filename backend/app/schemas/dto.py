@@ -121,6 +121,11 @@ class CaseUpdate(BaseModel):
     closure_note: Optional[str] = None
 
 
+class CSATSubmit(BaseModel):
+    satisfaction_rating: int = Field(..., ge=1, le=5)
+    satisfaction_comment: Optional[str] = Field(None, max_length=1000)
+
+
 class CaseResponse(BaseModel):
     id: int
     title: str
@@ -145,6 +150,8 @@ class CaseResponse(BaseModel):
     resolved_at: Optional[datetime] = None
     closed_at: Optional[datetime] = None
     first_response_at: Optional[datetime] = None
+    satisfaction_rating: Optional[int] = None
+    satisfaction_comment: Optional[str] = None
 
     # Populated in response
     category_name: Optional[str] = None
@@ -227,6 +234,7 @@ class AnalyticsSummary(BaseModel):
     average_resolution_hours: Optional[float] = None
     average_first_response_hours: Optional[float] = None
     sla_breach_rate: Optional[float] = None
+    average_satisfaction_score: Optional[float] = None
 
 
 class CategoryBreakdown(BaseModel):

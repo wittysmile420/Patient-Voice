@@ -3,7 +3,49 @@ import { useParams, useLocation } from 'react-router-dom';
 import { motion } from 'framer-motion';
 import api from '../services/api';
 import { useAuth } from '../context/AuthContext';
-import { MessageSquare, Clock, AlertTriangle, CheckCircle, ShieldAlert } from 'lucide-react';
+import { MessageSquare, Clock, AlertTriangle, Star, ShieldAlert } from 'lucide-react';
+
+const StarRating = ({ onSubmit }) => {
+  const [hovered, setHovered] = useState(0);
+  const [selected, setSelected] = useState(0);
+  const [comment, setComment] = useState('');
+  const [submitted, setSubmitted] = useState(false);
+
+  const handleSubmit = async () => {
+    if (selected === 0) return;
+    await onSubmit(selected, comment);
+    setSubmitted(true);
+  };
+
+  if (submitted) {
+    return (
+      <div style={{ background: 'rgba(0,255,136,0.1)', border: '1px solid #00ff88', borderRadius: '12px', padding: '1rem', textAlign: 'center', marginBottom: '2rem' }}>
+        <p style={{ color: '#00ff88', fontWeight: 'bold' }}>Thank you for your feedback!</p>
+      </div>
+    );
+  }
+
+  return (
+    <div style={{ background: 'rgba(255,215,0,0.05)', border: '1px solid rgba(255,215,0,0.3)', borderRadius: '12px', padding: '1.5rem', marginBottom: '2rem' }}>
+      <h4 style={{ color: '#ffd700', marginBottom: '0.5rem' }}>Rate Your Resolution</h4>
+      <p style={{ color: 'var(--text-muted)', fontSize: '0.9rem', marginBottom: '1rem' }}>How satisfied were you with how this case was handled?</p>
+      <div style={{ display: 'flex', gap: '0.5rem', marginBottom: '1rem' }}>
+        {[1,2,3,4,5].map(star => (
+          <motion.button key={star} whileHover={{ scale: 1.3 }} whileTap={{ scale: 0.9 }}
+            onClick={() => setSelected(star)}
+            onMouseEnter={() => setHovered(star)}
+            onMouseLeave={() => setHovered(0)}
+            style={{ background: 'transparent', border: 'none', cursor: 'pointer', padding: 0 }}
+          >
+            <Star size={36} fill={(hovered || selected) >= star ? '#ffd700' : 'transparent'} color={(hovered || selected) >= star ? '#ffd700' : 'rgba(255,255,255,0.3)'} />
+          </motion.button>
+        ))}
+      </div>
+      <textarea className="input-glass" rows="2" placeholder="Optional comment..." value={comment} onChange={e => setComment(e.target.value)} style={{ marginBottom: '1rem', fontSize: '0.9rem' }} />
+      <button className="btn-neon" onClick={handleSubmit} disabled={selected === 0} style={{ padding: '0.5rem 1.5rem', opacity: selected === 0 ? 0.5 : 1 }}>Submit Rating</button>
+    </div>
+  );
+};
 
 const CaseDetail = () => {
   const { idOrToken } = useParams();
@@ -145,8 +187,22 @@ const CaseDetail = () => {
           </div>
         )}
 
+        {user && user.role === 'Patient' && caseData.status === 'CLOSED' && caseData.satisfaction_rating == null && (
+          <StarRating onSubmit={async (rating, comment) => {
+            try {
+              await api.post(`/cases/${caseData.id}/satisfaction`, { satisfaction_rating: rating, satisfaction_comment: comment });
+              fetchCase();
+            } catch(err) { alert('Error submitting rating.'); }
+          }} />
+        )}
+        {caseData.satisfaction_rating != null && (
+          <div style={{ background: 'rgba(255,215,0,0.05)', border: '1px solid rgba(255,215,0,0.3)', borderRadius: '12px', padding: '1rem', marginBottom: '2rem' }}>
+            <h4 style={{ color: '#ffd700', marginBottom: '0.5rem' }}>Patient Satisfaction: {'⭐'.repeat(caseData.satisfaction_rating)} ({caseData.satisfaction_rating}/5)</h4>
+            {caseData.satisfaction_comment && <p style={{ color: 'var(--text-muted)', fontSize: '0.9rem', fontStyle: 'italic' }}>"{caseData.satisfaction_comment}"</p>}
+          </div>
+        )}
         {user && user.role === 'Patient' && caseData.status === 'CLOSED' && (
-           <button className="btn-neon" style={{ background: 'transparent', border: '1px solid var(--neon-purple)', padding: '0.5rem 1rem', fontSize: '0.9rem', marginBottom: '2rem' }} onClick={() => updateStatus('REOPENED')}>Reopen Case</button>
+          <button className="btn-neon" style={{ background: 'transparent', border: '1px solid var(--neon-purple)', padding: '0.5rem 1rem', fontSize: '0.9rem', marginBottom: '2rem' }} onClick={() => updateStatus('REOPENED')}>Reopen Case</button>
         )}
 
         <div style={{ borderTop: '1px solid rgba(255,255,255,0.1)', paddingTop: '2rem' }}>

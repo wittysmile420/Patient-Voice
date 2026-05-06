@@ -8,6 +8,7 @@ import SubmitCase from './pages/SubmitCase';
 import CaseDetail from './pages/CaseDetail';
 import StaffInbox from './pages/StaffInbox';
 import ManagerDashboard from './pages/ManagerDashboard';
+import PatientDashboard from './pages/PatientDashboard';
 
 const Navbar = () => {
   const { user, logout } = useAuth();
@@ -21,7 +22,10 @@ const Navbar = () => {
           <>
             <span className="nav-link" style={{ color: 'var(--neon-pink)' }}>Hi, {user.name} ({user.role})</span>
             {user.role === 'Patient' ? (
-              <Link to="/submit" className="nav-link">New Complaint</Link>
+              <>
+                <Link to="/patient-dashboard" className="nav-link">Dashboard</Link>
+                <Link to="/submit" className="nav-link">New Complaint</Link>
+              </>
             ) : null}
             {['Staff', 'Triage', 'Manager', 'Admin'].includes(user.role) ? (
               <Link to="/inbox" className="nav-link">Inbox</Link>
@@ -61,6 +65,7 @@ function App() {
             <Route path="/" element={<PageWrapper><Home /></PageWrapper>} />
             <Route path="/auth" element={<PageWrapper><Auth /></PageWrapper>} />
             <Route path="/submit" element={<PageWrapper><SubmitCase /></PageWrapper>} />
+            <Route path="/patient-dashboard" element={<PageWrapper><PatientDashboard /></PageWrapper>} />
             <Route path="/case/:idOrToken" element={<PageWrapper><CaseDetail /></PageWrapper>} />
             <Route path="/inbox" element={<PageWrapper><StaffInbox /></PageWrapper>} />
             <Route path="/dashboard" element={<PageWrapper><ManagerDashboard /></PageWrapper>} />

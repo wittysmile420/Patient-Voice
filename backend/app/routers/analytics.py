@@ -6,7 +6,11 @@ Restricted to Manager, Admin, Triage roles.
 from datetime import datetime, timezone, timedelta
 from collections import defaultdict
 
+import csv
+import io
+
 from fastapi import APIRouter, Depends
+from fastapi.responses import StreamingResponse
 from sqlalchemy.orm import Session
 from sqlalchemy import func
 
@@ -79,6 +83,12 @@ def get_dashboard(
     ).count()
     breach_rate = round(total_breached / cases_with_sla * 100, 1) if cases_with_sla > 0 else 0.0
 
+    # Average CSAT
+    rated_cases = db.query(Case).filter(Case.satisfaction_rating.isnot(None)).all()
+    avg_csat = None
+    if rated_cases:
+        avg_csat = round(sum(c.satisfaction_rating for c in rated_cases) / len(rated_cases), 2)
+
     summary = AnalyticsSummary(
         total_cases=total,
         open_cases=open_cases,
@@ -89,6 +99,7 @@ def get_dashboard(
         average_resolution_hours=avg_resolution,
         average_first_response_hours=avg_first_response,
         sla_breach_rate=breach_rate,
+        average_satisfaction_score=avg_csat,
     )
 
     # ── Category breakdown ──
@@ -217,3 +228,43 @@ def get_global_audit_log(
             for e in events
         ],
     }
+
+
+@router.get("/export")
+def export_cases_csv(
+    db: Session = Depends(get_db),
+    current_user=Depends(require_role(["Admin", "Manager"])),
+):
+    """Export all cases to CSV format."""
+    cases = db.query(Case).order_by(Case.created_at.desc()).all()
+    
+    output = io.StringIO()
+    writer = csv.writer(output)
+    
+    # Header
+    writer.writerow([
+        "ID", "Title", "Status", "Priority", "Is Escalated", 
+        "Patient ID", "Assigned To ID", "Department", "Category", 
+        "Created At", "Resolved At", "Closed At", "SLA Due",
+        "CSAT Rating"
+    ])
+    
+    for c in cases:
+        writer.writerow([
+            c.id, c.title, c.status, c.priority, c.is_escalated,
+            c.patient_id, c.assigned_to_id, 
+            c.department.name if c.department else "", 
+            c.category.name if c.category else "",
+            c.created_at.isoformat() if c.created_at else "",
+            c.resolved_at.isoformat() if c.resolved_at else "",
+            c.closed_at.isoformat() if c.closed_at else "",
+            c.sla_due_at.isoformat() if c.sla_due_at else "",
+            c.satisfaction_rating if c.satisfaction_rating else ""
+        ])
+    
+    output.seek(0)
+    return StreamingResponse(
+        iter([output.getvalue()]), 
+        media_type="text/csv", 
+        headers={"Content-Disposition": "attachment; filename=patient_voice_cases.csv"}
+    )

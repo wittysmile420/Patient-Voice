@@ -131,6 +131,10 @@ class Case(Base):
     resolution_summary = Column(Text, nullable=True)
     closure_note = Column(Text, nullable=True)
 
+    # Resolution Satisfaction (CSAT)
+    satisfaction_rating = Column(Integer, nullable=True) # 1-5 scale
+    satisfaction_comment = Column(Text, nullable=True)
+
     # Timestamps
     created_at = Column(DateTime, default=_utcnow, index=True)
     updated_at = Column(DateTime, default=_utcnow, onupdate=_utcnow)

@@ -155,6 +155,8 @@ def seed_database():
             "resolved_delta": timedelta(days=-10),
             "closed_delta": timedelta(days=-8),
             "resolution": "We apologize for the extended wait. New digital wait-time display boards are being installed in the ER waiting area.",
+            "satisfaction_rating": 4,
+            "satisfaction_comment": "Wait was long, but I appreciate the follow-up and the new signs.",
         },
         # Case 7: ESCALATED + SLA BREACHED
         {
@@ -251,6 +253,10 @@ def seed_database():
 
         if cd.get("closed_delta"):
             c.closed_at = now + cd["closed_delta"]
+
+        if cd.get("satisfaction_rating"):
+            c.satisfaction_rating = cd["satisfaction_rating"]
+            c.satisfaction_comment = cd.get("satisfaction_comment")
 
         db.add(c)
         db.commit()
